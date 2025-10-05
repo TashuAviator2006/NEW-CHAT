@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>👻 Ghost Aviator – SL Best Signals</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --neon:#00ffe1; --neon2:#b400ff; --ink:#d7fffb; --panel:#0c0f12;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:'Orbitron',sans-serif; color:var(--ink);
+    background:url('https://stablediffusionweb.com/storage/images/1767420370656.jpg') center/cover no-repeat fixed;
+    min-height:100vh; backdrop-filter:brightness(.62);
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:20px}
+  header{padding:10px 14px;margin-bottom:14px;background:rgba(0,0,0,.45);border:1.5px solid #12ffd7;border-radius:14px;box-shadow:0 0 22px rgba(0,255,221,.35)}
+  h1{margin:0 0 8px;font-size:26px;text-shadow:0 0 18px #12ffd7}
+  .sub{opacity:.9;font-size:12px;letter-spacing:.08em}
+  .controls{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px
+  }
+  select,button,.radio{
+    background:rgba(0,0,0,.65);color:var(--ink);
+    border:1.5px solid var(--neon);padding:10px 12px;border-radius:12px;
+    font-family:'Orbitron',sans-serif;letter-spacing:.04em
+  }
+  button{cursor:pointer; transition:.2s; }
+  button:hover{transform:translateY(-1px);box-shadow:0 0 16px rgba(0,255,200,.5)}
+  .signals{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+  @media(min-width:760px){ .signals{grid-template-columns:1fr 1fr} }
+  .card{
+    background:linear-gradient(180deg, rgba(0,0,0,.72), rgba(0,0,0,.58));
+    border:2px solid var(--neon); border-radius:18px; padding:16px;
+    box-shadow:0 0 22px rgba(0,255,200,.35);
+  }
+  .title{font-size:18px;margin-bottom:6px}
+  .time{font-size:22px;color:#b3fff6;margin:4px 0 10px}
+  .bar{height:18px;border-radius:10px;overflow:hidden;border:1px solid #2ff9ff;}
+  .bar>span{
+    display:block;height:100%;
+    background:linear-gradient(90deg,#00ffd5,#00b2ff,#a200ff);
+    animation:flow 3s linear infinite;
+  }
+  @keyframes flow{from{transform:translateX(-50%)}to{transform:translateX(50%)}}
+  .note{font-size:12px;margin-top:10px;color:#e9fffe}
+  .badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;border:1px solid var(--neon2);color:#ffd8ff}
+  footer{margin:18px 0 8px;text-align:center;font-size:11px;opacity:.8}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>👻 Ghost Aviator — Sri Lanka Best Signals</h1>
+      <div class="sub">Logic: “Original Aviator 50%+ • Over 100000x window bias” → Target Odds 8x / 10x</div>
+
+      <div class="controls">
+        <!-- hour selector (Sri Lanka) -->
+        <label>Hour (SL): 
+          <select id="hour">
+            <!-- filled by JS with 00–23; current hour preselected -->
+          </select>
+        </label>
+
+        <!-- target odd -->
+        <label class="radio">Target:
+          <select id="targetOdd">
+            <option value="8">8x</option>
+            <option value="10" selected>10x</option>
+          </select>
+        </label>
+
+        <!-- how many signals -->
+        <label>Count: 
+          <select id="count">
+            <option>5</option><option selected>8</option><option>10</option>
+          </select>
+        </label>
+
+        <button id="gen">GENERATE</button>
+      </div>
+    </header>
+
+    <section class="signals" id="signals"></section>
+    <footer>Minutes only. These signals are heuristic guidance, not guarantees.</footer>
+  </div>
+
+<script>
+/* ---------- helpers ---------- */
+// Sri Lanka time (Asia/Colombo) hour list
+(function buildHourSelect(){
+  const sel = document.getElementById('hour');
+  for(let h=0; h<24; h++){
+    const HH = String(h).padStart(2,'0');
+    const opt = document.createElement('option');
+    opt.value = HH; opt.textContent = `${HH}:00 – ${HH}:59`;
+    sel.appendChild(opt);
+  }
+  try{
+    const nowSL = new Date().toLocaleString('en-GB',{timeZone:'Asia/Colombo'});
+    const HH = nowSL.split(' ')[1].split(':')[0];
+    sel.value = HH;
+  }catch{ sel.value = String(new Date().getHours()).padStart(2,'0'); }
+})();
+
+// deterministic PRNG (xorshift32) using date + hour for reproducible results
+function seededRand(seed){
+  let x = seed|0;
+  return () => {
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    // 0..1
+    return ((x>>>0) / 4294967295);
+  };
+}
+
+// weight table: prime minutes & /5 minutes favored to mimic "high-odd window"
+const primes = new Set([2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59]);
+function weightForMinute(m){
+  let w = 1;
+  if(primes.has(m)) w += 2;        // primes weight boost
+  if(m % 5 === 0) w += 1;          // tidy edges every 5 minutes
+  if([12,24,36,48].includes(m)) w += 1; // 12-step cadence pops
+  return w;
+}
+
+// build a “minute bag” according to weights
+function weightedMinutes(rand){
+  const bag = [];
+  for(let m=0;m<60;m++){
+    const w = weightForMinute(m);
+    for(let i=0;i<w;i++) bag.push(m);
+  }
+  // shuffle (Fisher–Yates)
+  for(let i=bag.length-1;i>0;i--){
+    const j = Math.floor(rand()* (i+1));
+    [bag[i],bag[j]] = [bag[j],bag[i]];
+  }
+  return bag;
+}
+
+// tip text by target odd
+function tipForTarget(t){
+  return (t>=10)
+    ? 'Tip: enter after a ≤1.20x round or 2 low rounds in a row'
+    : 'Tip: enter after one low (≤1.30x) round';
+}
+
+// generate N unique minutes for the hour
+function generateSignals(hourHH, targetOdd, count, seedStr){
+  const seed = Array.from(seedStr).reduce((a,c)=>a+c.charCodeAt(0),0) + (+hourHH);
+  const rand = seededRand(seed);
+  const bag = weightedMinutes(rand);
+  const picked = new Set();
+  let i=0;
+  while(picked.size < count && i<bag.length){
+    const m = bag[i++];
+    // spacing rule: avoid minutes too close (<2) to reduce clashes
+    if([...picked].every(pm => Math.abs(pm - m) >= 2)) picked.add(m);
+  }
+  return [...picked].sort((a,b)=>a-b).map((m,idx)=>({
+    index: idx+1,
+    time: `${hourHH}:${String(m).padStart(2,'0')}`,
+    note: tipForTarget(targetOdd),
+    badge: (primes.has(m) ? 'Prime minute' : (m%5===0 ? '×5 minute' : ''))
+  }));
+}
+
+/* ---------- UI wiring ---------- */
+const elSignals = document.getElementById('signals');
+document.getElementById('gen').addEventListener('click', render);
+
+function render(){
+  const HH = document.getElementById('hour').value;
+  const targetOdd = +document.getElementById('targetOdd').value;
+  const count = +document.getElementById('count').value;
+  // seed: YYYYMMDD + targetOdd + “100000x bias”
+  const now = new Date();
+  const yyyy = now.toLocaleString('en-GB',{timeZone:'Asia/Colombo',year:'numeric'});
+  const mm   = now.toLocaleString('en-GB',{timeZone:'Asia/Colombo',month:'2-digit'});
+  const dd   = now.toLocaleString('en-GB',{timeZone:'Asia/Colombo',day:'2-digit'});
+  const seed = `${yyyy}${mm}${dd}-T${targetOdd}-100000x`;
+
+  const list = generateSignals(HH, targetOdd, count, seed);
+
+  elSignals.innerHTML = '';
+  list.forEach(sig=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="title">SIGNAL #${sig.index} ${sig.badge ? `<span class="badge">${sig.badge}</span>`:''}</div>
+      <div class="time">🕒 TIME = ${sig.time}</div>
+      <div class="bar"><span></span></div>
+      <div class="note">Target Odd: ${targetOdd}x focus • ${sig.note}</div>
+    `;
+    elSignals.appendChild(card);
+  });
+}
+// initial paint
+render();
+</script>
+</body>
+</html>
